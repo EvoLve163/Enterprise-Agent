@@ -25,6 +25,11 @@ def build_agent():
     # 初始化知识库
     kb = KnowledgeBase()
 
+    # 加载 FAISS 索引（与其他测试脚本/后端 bootstrap 保持一致；本地无索引时重建）
+    if not kb.load():
+
+        kb.build()
+
     # 创建知识库检索工具
     knowledge_search = KnowledgeToolFactory(kb).create()
 

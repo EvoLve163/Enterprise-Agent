@@ -176,7 +176,7 @@ const samples = [
   '公司差旅报销的制度是什么？',
   '请介绍一下产品C',
   '用计算器计算 1234 * 567 + 8901',
-  '搜索 DeepSeek 最新发布的模型',
+  '搜索 GLM 最新发布的模型',
 ]
 
 function useSample(s) {

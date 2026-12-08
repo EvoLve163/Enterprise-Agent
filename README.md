@@ -23,7 +23,7 @@ Reflection（自我审查）环节，回答中明确标注依据来源（文件�
 | 层 | 技术 |
 |---|---|
 | Agent 编排 | LangGraph 1.2、LangChain 1.4（MemorySaver 多轮记忆 / 反思循环） |
-| LLM | DeepSeek（OpenAI 兼容接口，`langchain-openai`） |
+| LLM | GLM（智谱，OpenAI 兼容接口，`langchain-openai`） |
 | RAG | FAISS（faiss-cpu）、BAAI/bge-small-zh-v1.5 本地 Embedding、RecursiveCharacterTextSplitter |
 | 文档解析 | pypdf |
 | 联网搜索 | SerpAPI（Google 引擎） |
@@ -113,9 +113,9 @@ enterprise-agent/
 2. 复制 `.env.example` 为 `.env`，填入：
 
 ```dotenv
-LLM_API_KEY=sk-xxxx          # 必填：DeepSeek API Key（缺失时后端拒绝启动并明确报错）
-LLM_BASE_URL=https://api.deepseek.com
-LLM_MODEL_ID=deepseek-v4-flash
+LLM_API_KEY=xxxx             # 必填：GLM（智谱）API Key（缺失时后端拒绝启动并明确报错）
+LLM_BASE_URL=https://open.bigmodel.cn/api/paas/v4/
+LLM_MODEL_ID=glm-5.3-flash
 SERPAPI_API_KEY=xxxx         # 可选：联网搜索；未配置时 web_search 返回提示文本
 EMBEDDING_MODEL=BAAI/bge-small-zh-v1.5
 TOP_K=4

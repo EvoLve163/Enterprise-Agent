@@ -20,6 +20,10 @@ data/vector_store/
 Test/*.pdf
 Test/_env_failure_stderr.log
 
+# 本地评测产物（语料/向量库副本/分块导出）
+data/_eval/
+data/_eval_dump/
+
 # ==== 历史遗留条目（保留以兼容旧路径） ====
 data/uploads/
 data/index/*

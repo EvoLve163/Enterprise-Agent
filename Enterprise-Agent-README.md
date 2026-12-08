@@ -174,7 +174,7 @@ Agent：
 
 ### LLM
 
--   DeepSeek API
+-   GLM API（智谱）
 -   OpenAI Compatible API
 
 ### Agent
