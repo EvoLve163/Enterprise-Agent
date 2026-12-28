@@ -4,4 +4,4 @@
 agent/ core/ rag/ tools/ 包，不重复实现 RAG 与 Agent。
 """
 
-__version__ = "0.1.0"
+__version__ = "1.1.0"

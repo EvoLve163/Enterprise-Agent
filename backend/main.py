@@ -20,6 +20,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 from backend import __version__
 from backend.bootstrap import build_runtime
 from backend.errors import AppError
+from backend.observability import install_observability
 from backend.routers import chat, documents, evaluation
 from backend.schemas import HealthResponse
 from agent.core.config import LLM_API_KEY, SERPAPI_API_KEY
@@ -73,6 +74,9 @@ def create_app() -> FastAPI:
         allow_headers=["*"],
     )
 
+    # 请求 ID / 访问日志 / 慢请求告警 + Prometheus /metrics
+    install_observability(app)
+
     # ---------------- 异常处理 ----------------
 
     @app.exception_handler(AppError)
@@ -110,10 +114,18 @@ def create_app() -> FastAPI:
 
     @app.exception_handler(Exception)
     async def handle_unexpected_error(request: Request, exc: Exception) -> JSONResponse:
-        logger.exception("未处理异常：%s %s", request.method, request.url.path)
+        request_id = getattr(request.state, "request_id", None)
+        logger.exception(
+            "未处理异常：%s %s request_id=%s",
+            request.method,
+            request.url.path,
+            request_id or "-",
+        )
+        headers = {"X-Request-ID": request_id} if request_id else None
         return JSONResponse(
             status_code=500,
             content={"detail": {"code": "INTERNAL_ERROR", "message": "服务器内部错误，请查看后端日志"}},
+            headers=headers,
         )
 
     # ---------------- 路由 ----------------

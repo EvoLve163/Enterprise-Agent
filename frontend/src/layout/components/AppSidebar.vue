@@ -24,7 +24,7 @@
     </el-menu>
 
     <!-- 底部版本信息 -->
-    <div class="sidebar__footer">v0.1.0 · 第二阶段骨架</div>
+    <div class="sidebar__footer">v1.1.0 · 可观测性</div>
   </div>
 </template>
 

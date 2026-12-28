@@ -16,3 +16,5 @@ uvicorn[standard]>=0.30.0
 python-multipart>=0.0.9
 # 测试脚本依赖（Test/ 下的验收与异常测试使用 httpx 直连本机服务）
 httpx>=0.27.0
+# 可观测性：Prometheus 指标导出（/metrics）
+prometheus-fastapi-instrumentator>=8.0.0

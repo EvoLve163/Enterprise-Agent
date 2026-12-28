@@ -32,3 +32,5 @@ data/index/*
 # ==== 其他 ====
 *.log
 .DS_Store
+.dsh/
+.tmp/

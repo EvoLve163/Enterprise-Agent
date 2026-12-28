@@ -30,6 +30,7 @@ Reflection（自我审查）环节，回答中明确标注依据来源（文件�
 | 后端 | Python 3.13、FastAPI、Uvicorn、pydantic |
 | 前端 | Vue 3.5、Vite 7、Element Plus 2.9、Vue Router 4、Axios、markdown-it + highlight.js + DOMPurify |
 | 测试 | httpx（API 冒烟 / 验收 / 异常注入脚本） |
+| 可观测性 | Prometheus `/metrics`、`X-Request-ID`、结构化访问日志、慢请求告警 |
 
 ## 3. 系统架构图
 
@@ -86,6 +87,7 @@ enterprise-agent/
 │   └── evaluation/            # 评测器与用例（test_cases.json）
 ├── backend/                   # FastAPI 后端（封装层，不重复实现内核逻辑）
 │   ├── main.py                # 应用工厂 + lifespan + 异常处理 + CORS
+│   ├── observability.py       # 请求 ID / 访问日志 / 慢请求告警 / Prometheus 指标
 │   ├── bootstrap.py           # 组合根：单例装配，工具闭包与文档管理共享同一 KB 实例
 │   ├── schemas.py             # 请求/响应模型
 │   ├── errors.py              # 业务异常体系
@@ -120,6 +122,7 @@ SERPAPI_API_KEY=xxxx         # 可选：联网搜索；未配置时 web_search �
 EMBEDDING_MODEL=BAAI/bge-small-zh-v1.5
 TOP_K=4
 MAX_REFLECTIONS=1
+SLOW_REQUEST_MS=500          # 可选：慢请求告警阈值（毫秒）
 ```
 
 3. 前端环境变量（`frontend/.env.development` / `.env.production`）：
@@ -176,6 +179,7 @@ npm run dev
 | 方法 | 路径 | 说明 | 关键参数 / 返回 |
 |---|---|---|---|
 | GET | `/api/health` | 健康检查 | → `{status, version, agent_ready, document_count, vector_store_loaded, llm_configured, web_search_configured}`（只返回布尔，不暴露密钥） |
+| GET | `/metrics` | Prometheus 指标 | 请求计数 `http_requests_total`、延迟直方图 `http_request_duration_seconds`、并发 `http_requests_inprogress` 及进程指标；不在 Swagger 中展示 |
 | POST | `/api/chat` | 智能问答 | 请求 `{question: 1..2000, session_id?: ^[A-Za-z0-9_-]{1,64}$}` → `{session_id, answer, trace[], elapsed_ms}`；trace 条目：`{node:agent, action:tool_call, detail:[工具名]}` / `{node:agent, action:final_answer}` / `{node:reflection, action:PASS\|REVISE, detail:审查全文}` |
 | GET | `/api/sessions/{id}/history` | 会话历史 | → `{session_id, count, messages[{role,content,trace,created_at}]}`；不存在 → 404 |
 | DELETE | `/api/sessions/{id}` | 删除会话 | → `{success}` |
@@ -186,12 +190,38 @@ npm run dev
 | POST | `/api/evaluation/run` | 触发评测 | → `202 {status:"running", total_cases}`；运行中重复提交 409 |
 | GET | `/api/evaluation/results` | 评测结果 | → `{status, summary{total,executed,average_score,full_score_count,case_failed_count}, cases[{question,answer,score,matched/missed_keywords,elapsed_ms,error}]}` |
 
-## 10. 测试说明
+## 10. 可观测性
+
+后端已内置请求级可观测性，无需额外服务即可使用：
+
+- **请求 ID**：读取请求头 `X-Request-ID`（仅接受 1–128 位字母/数字/`._-`），非法或缺失时生成 UUID；响应头回写 `X-Request-ID`，未处理异常生成的 500 响应也带该头。
+- **访问日志**：每条请求输出 `request_id / method / path / status / duration_ms / client`，例如：
+  `2026-... INFO backend.access: request_id=... method=GET path=/api/chat status=200 duration_ms=...`
+  `/api/health` 与 `/metrics` 的常规访问日志跳过，避免巡检刷屏；慢请求仍会记录。
+- **慢请求告警**：耗时超过 `SLOW_REQUEST_MS`（默认 500ms）时额外输出 `slow_request ... threshold_ms=...` warning。
+- **Prometheus 指标**：`GET /metrics` 暴露 `http_requests_total`、`http_request_duration_seconds`、`http_requests_inprogress` 以及 Python 进程指标；状态码不合并（200/404/500 分别计数），未匹配路由归入 `handler="none"` 控制基数。
+- **异常关联**：未处理异常日志带 `request_id`，500 响应头回写 `X-Request-ID`，可直接用请求 ID 检索整条日志。
+
+```powershell
+curl http://127.0.0.1:8000/metrics
+curl -H "X-Request-ID: demo-001" http://127.0.0.1:8000/api/health
+```
+
+> 生产环境如对公网暴露，请通过反向代理限制 `/metrics` 访问（仅监控网段/本机），不要直接公开。
+
+测试：`Test/observability_test.py` 使用最小 FastAPI 应用 + TestClient，覆盖请求 ID、访问日志、慢请求、404/500、`/metrics` 与日志跳过；无需启动完整后端。
+
+```powershell
+.venv\Scripts\python Test\observability_test.py
+```
+
+## 11. 测试说明
 
 所有测试脚本位于 `Test/`，直接对运行中的服务发起真实 HTTP 请求（httpx，绕过系统代理直连本机）。
 
 | 脚本 | 内容 |
 |---|---|
+| `observability_test.py` | 19 项可观测性：请求 ID/日志字段/慢请求/404/500/metrics 指标 |
 | `api_smoke_test.py` | 18 项接口冒烟：健康/列表/非法上传/重名/正常上传/删除/路径穿越/两轮对话/历史/会话删除 |
 | `final_acceptance_test.py` | 22 项整体验收（A1–A10）：工具调用/多轮上下文/知识引用/上传入库可检索/删除后不可检索（FAISS 同步）/重建/评测全链路 |
 | `exception_test.py` | 17 项 HTTP 级异常：非 PDF/空文件/伪造 PDF/删除不存在/路径穿越/超长问题/非法 session/不存在会话/除零工具错误 |

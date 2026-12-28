@@ -20,3 +20,5 @@ SERPAPI_API_KEY = os.getenv("SERPAPI_API_KEY", "")
 EMBEDDING_MODEL = os.getenv("EMBEDDING_MODEL", "BAAI/bge-small-zh-v1.5")
 TOP_K = int(os.getenv("TOP_K", "4"))
 MAX_REFLECTIONS = int(os.getenv("MAX_REFLECTIONS", "1"))
+# 慢请求告警阈值（毫秒），超过后访问日志额外输出 slow_request
+SLOW_REQUEST_MS = float(os.getenv("SLOW_REQUEST_MS", "500"))
